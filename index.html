@@ -39,9 +39,9 @@
         padding: max(env(safe-area-inset-top, 0px), 8px) 10px calc(8px + var(--bottom));
         touch-action: manipulation;
       }
-      button, input { font: inherit; }
+      button, input, select { font: inherit; }
       button { cursor: pointer; }
-      button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+      button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 
       .dash {
         height: 100%;
@@ -249,6 +249,18 @@
       @keyframes micpulse { 50% { box-shadow: 0 0 6px rgba(255,32,21,.35); } }
       .hint { text-align: center; color: var(--muted); font-size: 11.5px; margin: 7px 4px 0; line-height: 1.35; }
 
+      /* Selettore della voce */
+      .voice-row { display: flex; align-items: center; gap: 8px; margin-top: 7px; }
+      .voice-row label {
+        font-size: 9.5px; letter-spacing: .22em; color: var(--muted);
+        text-transform: uppercase; white-space: nowrap;
+      }
+      .voice-row select {
+        flex: 1; min-width: 0; height: 34px; border-radius: 9px;
+        border: 1px solid #333336; background: #0a0a0b; color: var(--amber-pale);
+        padding: 0 8px; font-size: 16px; /* 16px: niente zoom automatico su iPhone */
+      }
+
       /* Scrivi una frase */
       .say-form { display: flex; gap: 8px; margin-top: 8px; }
       .say-form input {
@@ -327,7 +339,7 @@
 
       <section class="readout" aria-live="polite">
         <div class="who">K.I.T.T.</div>
-        <div class="line" id="readoutLine">Tocca il voice box o premi PARLA, Salvatore. Sono pronto.</div>
+        <div class="line" id="readoutLine">Tocca il voice box o premi PARLA, Michael. Sono pronto.</div>
         <div class="heard" id="heardLine"></div>
       </section>
 
@@ -338,6 +350,11 @@
         </button>
       </div>
       <p class="hint" id="hint">Microfono: «che ore sono» · «stato dei sistemi» · «turbo boost» · «pursuit»</p>
+
+      <div class="voice-row" id="voiceRow">
+        <label for="voiceSelect">Voce KITT</label>
+        <select id="voiceSelect" aria-label="Scegli la voce di KITT tra quelle del dispositivo"></select>
+      </div>
 
       <form class="say-form" id="sayForm">
         <input id="sayInput" type="text" maxlength="240" autocomplete="off"
@@ -431,27 +448,70 @@
         var readout = document.getElementById("readoutLine");
         var heard = document.getElementById("heardLine");
         var synth = window.speechSynthesis || null;
-        var italianVoice = null;
+        var chosenVoice = null;     // voce in uso (automatica o scelta dall'utente)
+        var voicePickedByUser = false;
         var safetyTimer = null;
+        var voiceSelect = document.getElementById("voiceSelect");
 
-        function pickVoice() {
-          if (!synth) return;
-          var voices = synth.getVoices() || [];
-          var italian = voices.filter(function (v) {
-            return (v.lang || "").toLowerCase().replace("_", "-").indexOf("it") === 0;
+        // Punteggio "stile KITT": voce maschile, grave, calma. Le voci italiane
+        // maschili note per il tono basso vengono prima (su iPhone: Luca).
+        var DEEP_MALE = ["luca", "cosimo", "giorgio", "diego", "carlo", "marco",
+                         "paolo", "matteo", "stefano", "andrea", "male", "uomo"];
+        var FEMALE = ["alice", "federica", "elsa", "paola", "giulia", "chiara",
+                      "sara", "valentina", "silvia", "francesca", "elena", "carla",
+                      "lucia", "female", "donna", "zira", "samantha", "karen"];
+        function voiceScore(v) {
+          var n = (v.name || "").toLowerCase();
+          var lang = (v.lang || "").toLowerCase().replace("_", "-");
+          var score = 0;
+          if (lang.indexOf("it") === 0) score += 100;
+          DEEP_MALE.forEach(function (m, i) {
+            if (n.indexOf(m) !== -1) score += 60 - i * 3;
           });
-          if (!italian.length) { italianVoice = null; return; }
-          // Preferisce una voce maschile italiana (su iPhone: Luca).
-          var male = ["luca", "diego", "giorgio", "marco", "paolo", "andrea", "matteo", "male", "uomo"];
-          italianVoice = italian.filter(function (v) {
-            var n = (v.name || "").toLowerCase();
-            return male.some(function (m) { return n.indexOf(m) !== -1; });
-          })[0] || italian[0];
+          FEMALE.forEach(function (f) {
+            if (n.indexOf(f) !== -1) score -= 80;
+          });
+          if (/enhanced|premium|neural|natural/.test(n)) score += 12;
+          if (v.default) score += 2;
+          return score;
+        }
+        function sortedVoices() {
+          return (synth.getVoices() || []).slice().sort(function (a, b) {
+            return voiceScore(b) - voiceScore(a);
+          });
+        }
+
+        function refreshVoices() {
+          if (!synth) return;
+          var voices = sortedVoices();
+          if (!voices.length) return;
+          // Mantiene la scelta dell'utente se la voce esiste ancora.
+          var keep = voicePickedByUser && chosenVoice &&
+            voices.filter(function (v) { return v.voiceURI === chosenVoice.voiceURI; })[0];
+          chosenVoice = keep || voices[0];
+          voiceSelect.innerHTML = "";
+          voices.forEach(function (v) {
+            var opt = document.createElement("option");
+            opt.value = v.voiceURI;
+            opt.textContent = v.name + " (" + v.lang + ")";
+            if (chosenVoice && v.voiceURI === chosenVoice.voiceURI) opt.selected = true;
+            voiceSelect.appendChild(opt);
+          });
         }
         if (synth) {
-          pickVoice();
-          if (typeof synth.addEventListener === "function") synth.addEventListener("voiceschanged", pickVoice);
-          else synth.onvoiceschanged = pickVoice;
+          refreshVoices();
+          if (typeof synth.addEventListener === "function") synth.addEventListener("voiceschanged", refreshVoices);
+          else synth.onvoiceschanged = refreshVoices;
+          voiceSelect.addEventListener("change", function () {
+            var voices = synth.getVoices() || [];
+            var v = voices.filter(function (x) { return x.voiceURI === voiceSelect.value; })[0];
+            if (!v) return;
+            chosenVoice = v;
+            voicePickedByUser = true;
+            speak("Michael, questa è la mia voce. Tutti i sistemi sono operativi.");
+          });
+        } else {
+          document.getElementById("voiceRow").style.display = "none";
         }
 
         function speak(text) {
@@ -465,10 +525,12 @@
           }
           synth.cancel();
           var u = new SpeechSynthesisUtterance(text);
-          u.lang = "it-IT";
-          if (italianVoice) u.voice = italianVoice;
-          u.pitch = 0.82;   // tono calmo, leggermente robotico
-          u.rate = 0.97;
+          if (chosenVoice) { u.voice = chosenVoice; u.lang = chosenVoice.lang; }
+          else u.lang = "it-IT";
+          // Avvicinamento alla voce originale di KITT: grave, calma, misurata,
+          // leggermente sintetica (la voce registrata dell'attore non è usabile).
+          u.pitch = 0.68;
+          u.rate = 0.94;
           u.volume = 1;
           u.onstart = function () { setState("speaking"); };
           u.onboundary = function () { target = 0.55 + Math.random() * 0.45; nextTargetAt = performance.now() + 90; };
@@ -498,13 +560,13 @@
         }
         function phrases() {
           return [
-            greeting() + ", Salvatore. Tutti i sistemi sono operativi.",
-            "Sono KITT, Knight Industries Two Thousand. A tua disposizione, Salvatore.",
+            greeting() + ", Michael. Tutti i sistemi sono operativi.",
+            "Sono KITT, Knight Industries Two Thousand. A tua disposizione, Michael.",
             "Ho eseguito una scansione completa dell'area. Nessuna minaccia rilevata.",
             "La mia carrozzeria molecolare è intatta. Possiamo partire quando vuoi.",
-            "Salvatore, ti ricordo che la prudenza non è mai troppa. Ma se insisti, guido io.",
+            "Michael, ti ricordo che la prudenza non è mai troppa. Ma se insisti, guido io.",
             "Sensori attivi, turbina pronta. Dimmi pure la destinazione.",
-            "Sei sicuro di quello che stai facendo, Salvatore? Io, nel dubbio, ho già calcolato tre vie di fuga.",
+            "Sei sicuro di quello che stai facendo, Michael? Io, nel dubbio, ho già calcolato tre vie di fuga.",
             "Sistemi di comunicazione aperti. Devon sarebbe fiero di noi."
           ];
         }
@@ -518,7 +580,7 @@
         voicebox.addEventListener("click", function () {
           if (state === "speaking") {
             stopSpeaking();
-            readout.textContent = "Come desideri, Salvatore. Resto in ascolto.";
+            readout.textContent = "Come desideri, Michael. Resto in ascolto.";
           } else {
             talk();
           }
@@ -530,13 +592,13 @@
         var modeBtns = Array.prototype.slice.call(document.querySelectorAll(".mode-btn"));
         var MODES = {
           normal:  { label: "NORMAL<br>CRUISE", speed: 0,   turbine: 12,
-                     say: "Modalità normale inserita, Salvatore. Guida tu, io sorveglio." },
+                     say: "Modalità normale inserita, Michael. Guida tu, io sorveglio." },
           auto:    { label: "AUTO<br>CRUISE",   speed: 90,  turbine: 38,
-                     say: "Auto Cruise attivato. Rilassati, Salvatore: guido io." },
+                     say: "Auto Cruise attivato. Rilassati, Michael: guido io." },
           pursuit: { label: "PURSUIT",          speed: 187, turbine: 82,
-                     say: "Modalità Pursuit! Tutti i sistemi al massimo, Salvatore. Andiamo a prenderli." },
+                     say: "Modalità Pursuit! Tutti i sistemi al massimo, Michael. Andiamo a prenderli." },
           turbo:   { label: "TURBO<br>BOOST",   speed: 262, turbine: 100,
-                     say: "Turbo Boost attivato! Tieniti forte, Salvatore!" }
+                     say: "Turbo Boost attivato! Tieniti forte, Michael!" }
         };
         var currentMode = "normal";
         var turboTimer = null;
@@ -560,7 +622,7 @@
             turboTimer = setTimeout(function () {
               if (currentMode === "turbo") {
                 setMode("pursuit", false);
-                readout.textContent = "Turbo Boost completato. Resto in modalità Pursuit, Salvatore.";
+                readout.textContent = "Turbo Boost completato. Resto in modalità Pursuit, Michael.";
               }
             }, 6000);
           }
@@ -571,14 +633,14 @@
 
         /* ---------- Pulsanti laterali ---------- */
         var SIDE = {
-          air: "Pressione dei pneumatici regolare su tutte e quattro le ruote, Salvatore.",
+          air: "Pressione dei pneumatici regolare su tutte e quattro le ruote, Michael.",
           oil: "Livello dell'olio ottimale e temperatura del motore nella norma.",
           s1:  "Sensori anteriori attivi. Scansione in corso: via libera davanti a noi.",
-          s2:  "Sensori posteriori attivi. Nessun veicolo ci sta seguendo, Salvatore.",
+          s2:  "Sensori posteriori attivi. Nessun veicolo ci sta seguendo, Michael.",
           p1:  "Programma uno: navigazione e calcolo del percorso più rapido.",
           p2:  "Programma due: comunicazioni sicure con la Fondazione attive.",
           p3:  "Programma tre: modalità Pursuit pronta all'uso.",
-          p4:  "Programma quattro: Turbo Boost carico e pronto, Salvatore."
+          p4:  "Programma quattro: Turbo Boost carico e pronto, Michael."
         };
         document.querySelectorAll("[data-side]").forEach(function (btn) {
           btn.addEventListener("click", function () {
@@ -599,7 +661,7 @@
           e.preventDefault();
           var text = sayInput.value.trim();
           if (!text) {
-            speak("Non hai scritto nulla, Salvatore. Digita una frase e la pronuncerò.");
+            speak("Non hai scritto nulla, Michael. Digita una frase e la pronuncerò.");
             return;
           }
           speak(text);
@@ -614,12 +676,12 @@
           var d = new Date();
           var h = d.getHours(), m = d.getMinutes();
           var hh = h === 1 ? "È l'una" : "Sono le " + h;
-          return hh + (m === 0 ? " in punto" : " e " + m) + ", Salvatore.";
+          return hh + (m === 0 ? " in punto" : " e " + m) + ", Michael.";
         }
         function datePhrase() {
           var s = new Date().toLocaleDateString("it-IT",
             { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-          return "Oggi è " + s + ", Salvatore.";
+          return "Oggi è " + s + ", Michael.";
         }
 
         function answer(raw) {
@@ -627,7 +689,7 @@
           heard.textContent = "Tu: «" + raw + "»";
           if (/\b(fermati|stop|silenzio|basta|taci)\b/.test(t)) {
             stopSpeaking();
-            readout.textContent = "Va bene, Salvatore. Silenzio radio.";
+            readout.textContent = "Va bene, Michael. Silenzio radio.";
             return;
           }
           if (/turbo/.test(t)) { setMode("turbo"); return; }
@@ -637,19 +699,19 @@
           if (/che ore|ora esatta|l'ora|orario/.test(t)) { speak(timePhrase()); return; }
           if (/che giorno|data|oggi|giorno è/.test(t)) { speak(datePhrase()); return; }
           if (/stato|sistemi|come stai|tutto bene|diagnostica/.test(t)) {
-            speak("Tutti i sistemi sono operativi, Salvatore. Energia al novantotto per cento, sensori attivi, turbina pronta.");
+            speak("Tutti i sistemi sono operativi, Michael. Energia al novantotto per cento, sensori attivi, turbina pronta.");
             return;
           }
           if (/chi sei|come ti chiami|tuo nome/.test(t)) {
-            speak("Sono KITT, Knight Industries Two Thousand. La tua auto, Salvatore, e anche il tuo copilota.");
+            speak("Sono KITT, Knight Industries Two Thousand. La tua auto, Michael, e anche il tuo copilota.");
             return;
           }
-          if (/grazie/.test(t)) { speak("Prego, Salvatore. È un piacere esserti utile."); return; }
+          if (/grazie/.test(t)) { speak("Prego, Michael. È un piacere esserti utile."); return; }
           if (/ciao|buongiorno|buonasera|salve|ehi|kitt/.test(t)) {
-            speak(greeting() + ", Salvatore. Dimmi pure: sono in ascolto.");
+            speak(greeting() + ", Michael. Dimmi pure: sono in ascolto.");
             return;
           }
-          speak("Ho ricevuto, Salvatore: «" + raw + "». Lo elaboro subito.");
+          speak("Ho ricevuto, Michael: «" + raw + "». Lo elaboro subito.");
         }
 
         if (!Recognition) {
@@ -668,9 +730,9 @@
           };
           rec.onerror = function (e) {
             if (e.error === "not-allowed" || e.error === "service-not-allowed") {
-              readout.textContent = "Non ho il permesso di usare il microfono, Salvatore. Puoi scrivermi una frase qui sotto.";
+              readout.textContent = "Non ho il permesso di usare il microfono, Michael. Puoi scrivermi una frase qui sotto.";
             } else if (e.error !== "aborted" && e.error !== "no-speech") {
-              readout.textContent = "Non sono riuscito a sentirti, Salvatore. Riprova, oppure scrivimi una frase.";
+              readout.textContent = "Non sono riuscito a sentirti, Michael. Riprova, oppure scrivimi una frase.";
             }
           };
           rec.onend = function () {
@@ -688,9 +750,9 @@
               btnMic.classList.add("listening");
               setState("listening");
               heard.textContent = "";
-              readout.textContent = "Ti ascolto, Salvatore…";
+              readout.textContent = "Ti ascolto, Michael…";
             } catch (err) {
-              readout.textContent = "Microfono non disponibile in questo momento, Salvatore.";
+              readout.textContent = "Microfono non disponibile in questo momento, Michael.";
             }
           });
         }
