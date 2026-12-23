@@ -22,36 +22,46 @@
         --bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
       }
       * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body {
+        height: 100dvh;
+        overflow: hidden;
+        overscroll-behavior: none;
+      }
       html { background: var(--black); }
       body {
         margin: 0;
-        min-height: 100dvh;
         background:
           radial-gradient(120% 55% at 50% -8%, rgba(255, 32, 21, .14), transparent 60%),
           radial-gradient(90% 60% at 50% 115%, rgba(255, 181, 46, .06), transparent 60%),
           var(--black);
         color: var(--text);
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-        padding: max(env(safe-area-inset-top, 0px), 10px) 12px calc(14px + var(--bottom));
+        padding: max(env(safe-area-inset-top, 0px), 8px) 10px calc(8px + var(--bottom));
+        touch-action: manipulation;
       }
       button, input { font: inherit; }
       button { cursor: pointer; }
       button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 
       .dash {
+        height: 100%;
         max-width: 600px;
         margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
         background: linear-gradient(180deg, #1a1a1c, var(--panel) 18%, #080809);
         border: 1px solid var(--edge);
         border-radius: 26px;
         box-shadow: 0 24px 60px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.07);
-        padding: 14px 14px 16px;
+        padding: 12px;
       }
+      .dash > * { flex: 0 0 auto; }
 
       /* Scanner luminoso frontale */
       .scanner {
         height: 7px; border-radius: 99px; overflow: hidden; position: relative;
-        background: #1c0505; border: 1px solid #2e0a08; margin-bottom: 12px;
+        background: #1c0505; border: 1px solid #2e0a08; margin-bottom: 9px;
       }
       .scanner::after {
         content: ""; position: absolute; top: 0; bottom: 0; width: 26%;
@@ -67,7 +77,7 @@
         display: flex; align-items: center; justify-content: space-between; gap: 10px;
         font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
         font-size: 11px; letter-spacing: .14em; color: var(--muted);
-        text-transform: uppercase; margin-bottom: 12px; padding: 0 2px;
+        text-transform: uppercase; margin-bottom: 9px; padding: 0 2px;
       }
       .statusbar .dot {
         display: inline-block; width: 8px; height: 8px; border-radius: 50%;
@@ -76,20 +86,24 @@
       }
       .statusbar .clock { color: var(--amber-pale); font-size: 13px; letter-spacing: .2em; }
 
-      /* Cruscotto: pulsanti laterali + voice box */
+      /* Cruscotto: pulsanti laterali + voice box (occupa lo spazio libero) */
       .console {
+        flex: 1 1 auto;
+        min-height: 0;
         display: grid;
-        grid-template-columns: 74px 1fr 74px;
+        grid-template-columns: 74px minmax(0, 1fr) 74px;
+        grid-template-rows: minmax(0, 1fr);
         gap: 10px;
         align-items: stretch;
       }
       .side {
-        display: flex; flex-direction: column; justify-content: space-evenly; gap: 10px;
+        min-height: 0;
+        display: flex; flex-direction: column; justify-content: space-evenly; gap: 8px;
         background: linear-gradient(180deg, #171719, #0a0a0b);
-        border: 1px solid #232326; border-radius: 14px; padding: 12px 8px;
+        border: 1px solid #232326; border-radius: 14px; padding: 10px 8px;
       }
       .oval {
-        height: 44px; flex: 0 0 auto; border: 0; border-radius: 999px;
+        flex: 1 1 0; min-height: 34px; max-height: 54px; border: 0; border-radius: 999px;
         font-family: Impact, Haettenschweiler, "Arial Narrow Bold", "Helvetica Neue", sans-serif;
         font-size: 19px; letter-spacing: .06em; color: #161006;
         transition: transform .08s ease, filter .15s ease, box-shadow .15s ease;
@@ -108,19 +122,23 @@
       .oval.lit.yellow { filter: brightness(1.35); box-shadow: 0 0 22px rgba(255,181,46,.85), inset 0 2px 3px rgba(255,255,255,.7); }
       .oval.lit.red { filter: brightness(1.4); box-shadow: 0 0 24px rgba(255,32,21,.95), inset 0 2px 3px rgba(255,255,255,.55); }
 
-      .voicebox-wrap { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+      .voicebox-wrap { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
       .voicebox {
-        flex: 1; width: 100%; border: 1px solid #232326; border-radius: 14px;
+        flex: 1 1 auto; min-height: 0; width: 100%; border: 1px solid #232326; border-radius: 14px;
         background:
           radial-gradient(70% 55% at 50% 50%, rgba(255,32,21,.10), transparent 70%),
           linear-gradient(180deg, #101011, #050506);
         display: flex; align-items: center; justify-content: center; gap: clamp(14px, 6vw, 30px);
-        padding: 16px 8px; min-height: clamp(248px, 36dvh, 340px);
+        padding: 12px 8px;
         touch-action: manipulation;
       }
-      .led-col { display: flex; flex-direction: column-reverse; gap: 3px; align-items: center; }
+      .led-col {
+        height: 100%; max-height: 380px;
+        display: flex; flex-direction: column-reverse; gap: 3px; align-items: center;
+      }
       .led {
-        width: 24px; height: 9px; border-radius: 2px;
+        flex: 1 1 0; min-height: 2px;
+        width: 24px; border-radius: 2px;
         background: var(--red-dim);
         transition: background .05s linear, box-shadow .05s linear, opacity .05s linear;
       }
@@ -132,11 +150,12 @@
       .voicebox.idle .led.on { opacity: .55; box-shadow: 0 0 6px rgba(255,32,21,.5); }
 
       .mode-label {
-        text-align: center; border-radius: 8px; padding: 8px 6px 7px;
+        flex: 0 0 auto;
+        text-align: center; border-radius: 8px; padding: 6px 6px 5px;
         background: linear-gradient(180deg, #ffe08a, var(--amber-pale) 55%, #e8a91c);
         color: #171106;
         font-family: Impact, Haettenschweiler, "Arial Narrow Bold", "Helvetica Neue", sans-serif;
-        font-size: clamp(19px, 5.6vw, 25px); letter-spacing: .14em; line-height: 1.05;
+        font-size: clamp(17px, 5vw, 23px); letter-spacing: .14em; line-height: 1.05;
         box-shadow: inset 0 1px 2px rgba(255,255,255,.7), 0 0 18px rgba(255,181,46,.28);
       }
       body[data-mode="pursuit"] .mode-label, body[data-mode="turbo"] .mode-label {
@@ -146,26 +165,26 @@
 
       /* Strumenti */
       .gauges {
-        display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px;
+        display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 9px;
       }
       .gauge {
         background: #070708; border: 1px solid #202023; border-radius: 10px;
-        padding: 8px 6px 7px; text-align: center;
+        padding: 6px 6px 5px; text-align: center;
       }
       .gauge .name {
         font-size: 9.5px; letter-spacing: .22em; color: var(--muted); text-transform: uppercase;
       }
       .gauge .value {
         font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-        font-size: 21px; color: var(--amber-pale); line-height: 1.25;
+        font-size: 19px; color: var(--amber-pale); line-height: 1.25;
         text-shadow: 0 0 12px rgba(255,181,46,.45);
       }
       .gauge .unit { font-size: 10px; color: var(--muted); letter-spacing: .1em; }
 
       /* Modalità di guida */
-      .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+      .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
       .mode-btn {
-        min-height: 46px; border-radius: 10px; border: 1px solid #333336;
+        min-height: 42px; border-radius: 10px; border: 1px solid #333336;
         background: linear-gradient(180deg, #1d1d20, #101012); color: var(--muted);
         font-family: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
         font-size: 14px; letter-spacing: .05em; white-space: nowrap; touch-action: manipulation;
@@ -185,21 +204,27 @@
 
       /* Display di bordo */
       .readout {
-        margin-top: 12px; background: #060504; border: 1px solid #2a2113; border-radius: 12px;
-        padding: 12px 14px; min-height: 66px;
+        margin-top: 8px; background: #060504; border: 1px solid #2a2113; border-radius: 12px;
+        padding: 9px 12px;
         box-shadow: inset 0 0 24px rgba(255,181,46,.06);
       }
       .readout .who {
-        font-size: 9.5px; letter-spacing: .26em; color: #8a6d2f; text-transform: uppercase; margin-bottom: 4px;
+        font-size: 9.5px; letter-spacing: .26em; color: #8a6d2f; text-transform: uppercase; margin-bottom: 3px;
       }
-      .readout .line { font-size: 16.5px; line-height: 1.45; color: #ffe9b8; }
-      .readout .heard { margin-top: 6px; font-size: 13.5px; color: var(--muted); font-style: italic; }
+      .readout .line {
+        font-size: 15.5px; line-height: 1.4; color: #ffe9b8;
+        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+      }
+      .readout .heard {
+        margin-top: 4px; font-size: 13px; color: var(--muted); font-style: italic;
+        display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;
+      }
       .readout .heard:empty { display: none; }
 
       /* Comandi principali */
-      .actions { display: flex; gap: 10px; margin-top: 12px; }
+      .actions { display: flex; gap: 10px; margin-top: 8px; }
       .btn-talk {
-        flex: 1; min-height: 58px; border: 0; border-radius: 14px;
+        flex: 1; min-height: 52px; border: 0; border-radius: 14px;
         background: linear-gradient(180deg, #ff5a3c, #d81608 60%, #9c0d03);
         color: #fff5f0;
         font-family: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
@@ -209,9 +234,9 @@
       }
       .btn-talk:active { transform: scale(.98); }
       .btn-mic {
-        width: 74px; min-height: 58px; border-radius: 14px;
+        width: 74px; min-height: 52px; border-radius: 14px;
         border: 1px solid #3a3a3e; background: linear-gradient(180deg, #222225, #121214);
-        color: var(--amber-pale); font-size: 24px; line-height: 1;
+        color: var(--amber-pale); font-size: 22px; line-height: 1;
         display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
         touch-action: manipulation;
       }
@@ -222,46 +247,34 @@
         animation: micpulse 1s ease-in-out infinite;
       }
       @keyframes micpulse { 50% { box-shadow: 0 0 6px rgba(255,32,21,.35); } }
-      .hint { text-align: center; color: var(--muted); font-size: 12.5px; margin: 10px 4px 0; line-height: 1.45; }
+      .hint { text-align: center; color: var(--muted); font-size: 11.5px; margin: 7px 4px 0; line-height: 1.35; }
 
       /* Scrivi una frase */
-      .say-form { display: flex; gap: 8px; margin-top: 14px; }
+      .say-form { display: flex; gap: 8px; margin-top: 8px; }
       .say-form input {
-        flex: 1; min-width: 0; min-height: 50px; border-radius: 12px;
+        flex: 1; min-width: 0; min-height: 46px; border-radius: 12px;
         border: 1px solid #333336; background: #0a0a0b; color: var(--text);
         padding: 0 14px; font-size: 16px; /* 16px: niente zoom automatico su iPhone */
       }
       .say-form input::placeholder { color: #6d675f; }
       .say-form button {
-        min-height: 50px; padding: 0 16px; border: 0; border-radius: 12px;
+        min-height: 46px; padding: 0 14px; border: 0; border-radius: 12px;
         background: linear-gradient(180deg, #ffcf6b, var(--amber)); color: #171106;
         font-family: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
-        font-size: 15px; letter-spacing: .1em; touch-action: manipulation;
+        font-size: 15px; letter-spacing: .1em; white-space: nowrap; touch-action: manipulation;
       }
       .say-form button:active { transform: scale(.97); }
 
-      .quick-title {
-        font-size: 10px; letter-spacing: .26em; color: var(--muted);
-        text-transform: uppercase; margin: 16px 2px 8px;
-      }
-      .quick { display: flex; flex-wrap: wrap; gap: 8px; }
-      .chip {
-        min-height: 42px; padding: 8px 14px; border-radius: 999px;
-        border: 1px solid #3a2c14; background: #14100a; color: #ffd98f;
-        font-size: 14px; touch-action: manipulation;
-      }
-      .chip:active { background: #241a0c; transform: scale(.97); }
-
       @media (min-width: 560px) {
-        body { padding-top: 26px; }
-        .console { grid-template-columns: 92px 1fr 92px; gap: 14px; }
-        .oval { font-size: 22px; height: 52px; }
-        .led { width: 30px; height: 10px; }
+        body { padding-top: max(env(safe-area-inset-top, 0px), 18px); padding-bottom: calc(18px + var(--bottom)); }
+        .console { grid-template-columns: 92px minmax(0, 1fr) 92px; gap: 14px; }
+        .oval { font-size: 22px; }
+        .led { width: 30px; }
         .led-col.center .led { width: 42px; }
       }
       @media (prefers-reduced-motion: reduce) {
         .scanner::after, .btn-mic.listening { animation: none; }
-        .oval, .mode-btn, .chip, .btn-talk { transition: none; }
+        .oval, .mode-btn, .btn-talk { transition: none; }
       }
     </style>
   </head>
@@ -324,16 +337,13 @@
           <span aria-hidden="true">🎙</span><small>Voce</small>
         </button>
       </div>
-      <p class="hint" id="hint">Tocca le barre rosse per farlo parlare. Con il microfono puoi dirgli: «che ore sono», «stato dei sistemi», «turbo boost», «modalità pursuit».</p>
+      <p class="hint" id="hint">Microfono: «che ore sono» · «stato dei sistemi» · «turbo boost» · «pursuit»</p>
 
       <form class="say-form" id="sayForm">
         <input id="sayInput" type="text" maxlength="240" autocomplete="off"
                placeholder="Scrivi una frase da fargli dire…" aria-label="Frase da far dire a KITT" />
         <button type="submit">FAGLI DIRE</button>
       </form>
-
-      <p class="quick-title">Frasi rapide</p>
-      <div class="quick" id="quick"></div>
     </main>
 
     <script>
@@ -595,28 +605,6 @@
           speak(text);
         });
 
-        /* ---------- Frasi rapide ---------- */
-        var QUICK = [
-          "Tutti i sistemi sono operativi, Salvatore.",
-          "Turbo Boost!",
-          "Scansione dell'area completata: tutto tranquillo.",
-          "Andiamo, Salvatore. La strada ci aspetta.",
-          "Non temere: la mia carrozzeria è indistruttibile.",
-          "Come desideri, Salvatore."
-        ];
-        var quickEl = document.getElementById("quick");
-        QUICK.forEach(function (q) {
-          var chip = document.createElement("button");
-          chip.type = "button";
-          chip.className = "chip";
-          chip.textContent = q;
-          chip.addEventListener("click", function () {
-            if (/turbo boost/i.test(q)) setMode("turbo");
-            else speak(q);
-          });
-          quickEl.appendChild(chip);
-        });
-
         /* ---------- Riconoscimento vocale ---------- */
         var btnMic = document.getElementById("btnMic");
         var hint = document.getElementById("hint");
@@ -666,7 +654,7 @@
 
         if (!Recognition) {
           btnMic.style.display = "none";
-          hint.textContent = "Tocca le barre rosse per farlo parlare. Su questo browser il microfono non è disponibile: puoi scrivergli una frase qui sotto.";
+          hint.textContent = "Microfono non disponibile su questo browser: scrivi una frase qui sotto.";
         } else {
           var rec = new Recognition();
           rec.lang = "it-IT";
@@ -708,7 +696,7 @@
         }
 
         if (!synth) {
-          hint.textContent = "Questo browser non supporta la sintesi vocale: KITT ti risponderà sul display di bordo.";
+          hint.textContent = "Niente sintesi vocale in questo browser: KITT risponde sul display di bordo.";
         }
       })();
     </script>
