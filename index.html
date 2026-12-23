@@ -1,0 +1,716 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>KITT</title>
+    <style>
+      :root {
+        --black: #050505;
+        --panel: #0d0d0f;
+        --panel-2: #161618;
+        --edge: #2b2b2e;
+        --red: #ff2015;
+        --red-hot: #ff5a3c;
+        --red-dim: #330806;
+        --amber: #ffb52e;
+        --amber-pale: #ffd76a;
+        --text: #f3ead8;
+        --muted: #9a938a;
+        --bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html { background: var(--black); }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        background:
+          radial-gradient(120% 55% at 50% -8%, rgba(255, 32, 21, .14), transparent 60%),
+          radial-gradient(90% 60% at 50% 115%, rgba(255, 181, 46, .06), transparent 60%),
+          var(--black);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        padding: max(env(safe-area-inset-top, 0px), 10px) 12px calc(14px + var(--bottom));
+      }
+      button, input { font: inherit; }
+      button { cursor: pointer; }
+      button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+      .dash {
+        max-width: 600px;
+        margin: 0 auto;
+        background: linear-gradient(180deg, #1a1a1c, var(--panel) 18%, #080809);
+        border: 1px solid var(--edge);
+        border-radius: 26px;
+        box-shadow: 0 24px 60px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.07);
+        padding: 14px 14px 16px;
+      }
+
+      /* Scanner luminoso frontale */
+      .scanner {
+        height: 7px; border-radius: 99px; overflow: hidden; position: relative;
+        background: #1c0505; border: 1px solid #2e0a08; margin-bottom: 12px;
+      }
+      .scanner::after {
+        content: ""; position: absolute; top: 0; bottom: 0; width: 26%;
+        background: linear-gradient(90deg, transparent, var(--red) 45%, #ffb0a0 50%, var(--red) 55%, transparent);
+        filter: drop-shadow(0 0 7px var(--red));
+        animation: sweep 2.6s ease-in-out infinite alternate;
+      }
+      body[data-mode="pursuit"] .scanner::after { animation-duration: .8s; }
+      body[data-mode="turbo"] .scanner::after { animation-duration: .45s; }
+      @keyframes sweep { from { left: -24%; } to { left: 98%; } }
+
+      .statusbar {
+        display: flex; align-items: center; justify-content: space-between; gap: 10px;
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 11px; letter-spacing: .14em; color: var(--muted);
+        text-transform: uppercase; margin-bottom: 12px; padding: 0 2px;
+      }
+      .statusbar .dot {
+        display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+        background: var(--red); box-shadow: 0 0 9px var(--red); margin-right: 7px;
+        vertical-align: 0;
+      }
+      .statusbar .clock { color: var(--amber-pale); font-size: 13px; letter-spacing: .2em; }
+
+      /* Cruscotto: pulsanti laterali + voice box */
+      .console {
+        display: grid;
+        grid-template-columns: 74px 1fr 74px;
+        gap: 10px;
+        align-items: stretch;
+      }
+      .side {
+        display: flex; flex-direction: column; justify-content: space-evenly; gap: 10px;
+        background: linear-gradient(180deg, #171719, #0a0a0b);
+        border: 1px solid #232326; border-radius: 14px; padding: 12px 8px;
+      }
+      .oval {
+        height: 44px; flex: 0 0 auto; border: 0; border-radius: 999px;
+        font-family: Impact, Haettenschweiler, "Arial Narrow Bold", "Helvetica Neue", sans-serif;
+        font-size: 19px; letter-spacing: .06em; color: #161006;
+        transition: transform .08s ease, filter .15s ease, box-shadow .15s ease;
+        touch-action: manipulation;
+      }
+      .oval.yellow {
+        background: radial-gradient(120% 140% at 50% 18%, #ffcf6b, var(--amber) 55%, #d98a08);
+        box-shadow: inset 0 2px 3px rgba(255,255,255,.55), inset 0 -4px 7px rgba(90,45,0,.45), 0 3px 8px rgba(0,0,0,.6);
+      }
+      .oval.red {
+        color: #1c0402;
+        background: radial-gradient(120% 140% at 50% 18%, #ff7a5c, #f02a18 55%, #a30f04);
+        box-shadow: inset 0 2px 3px rgba(255,255,255,.4), inset 0 -4px 7px rgba(60,0,0,.5), 0 3px 8px rgba(0,0,0,.6);
+      }
+      .oval:active { transform: scale(.95); }
+      .oval.lit.yellow { filter: brightness(1.35); box-shadow: 0 0 22px rgba(255,181,46,.85), inset 0 2px 3px rgba(255,255,255,.7); }
+      .oval.lit.red { filter: brightness(1.4); box-shadow: 0 0 24px rgba(255,32,21,.95), inset 0 2px 3px rgba(255,255,255,.55); }
+
+      .voicebox-wrap { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+      .voicebox {
+        flex: 1; width: 100%; border: 1px solid #232326; border-radius: 14px;
+        background:
+          radial-gradient(70% 55% at 50% 50%, rgba(255,32,21,.10), transparent 70%),
+          linear-gradient(180deg, #101011, #050506);
+        display: flex; align-items: center; justify-content: center; gap: clamp(14px, 6vw, 30px);
+        padding: 16px 8px; min-height: clamp(248px, 36dvh, 340px);
+        touch-action: manipulation;
+      }
+      .led-col { display: flex; flex-direction: column-reverse; gap: 3px; align-items: center; }
+      .led {
+        width: 24px; height: 9px; border-radius: 2px;
+        background: var(--red-dim);
+        transition: background .05s linear, box-shadow .05s linear, opacity .05s linear;
+      }
+      .led-col.center .led { width: 34px; }
+      .led.on {
+        background: linear-gradient(180deg, var(--red-hot), var(--red) 60%, #d10f04);
+        box-shadow: 0 0 10px rgba(255,32,21,.9), 0 0 22px rgba(255,32,21,.45);
+      }
+      .voicebox.idle .led.on { opacity: .55; box-shadow: 0 0 6px rgba(255,32,21,.5); }
+
+      .mode-label {
+        text-align: center; border-radius: 8px; padding: 8px 6px 7px;
+        background: linear-gradient(180deg, #ffe08a, var(--amber-pale) 55%, #e8a91c);
+        color: #171106;
+        font-family: Impact, Haettenschweiler, "Arial Narrow Bold", "Helvetica Neue", sans-serif;
+        font-size: clamp(19px, 5.6vw, 25px); letter-spacing: .14em; line-height: 1.05;
+        box-shadow: inset 0 1px 2px rgba(255,255,255,.7), 0 0 18px rgba(255,181,46,.28);
+      }
+      body[data-mode="pursuit"] .mode-label, body[data-mode="turbo"] .mode-label {
+        background: linear-gradient(180deg, #ff8a70, #f02a18 60%, #b30f04);
+        color: #fff3ec; box-shadow: 0 0 22px rgba(255,32,21,.6);
+      }
+
+      /* Strumenti */
+      .gauges {
+        display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px;
+      }
+      .gauge {
+        background: #070708; border: 1px solid #202023; border-radius: 10px;
+        padding: 8px 6px 7px; text-align: center;
+      }
+      .gauge .name {
+        font-size: 9.5px; letter-spacing: .22em; color: var(--muted); text-transform: uppercase;
+      }
+      .gauge .value {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 21px; color: var(--amber-pale); line-height: 1.25;
+        text-shadow: 0 0 12px rgba(255,181,46,.45);
+      }
+      .gauge .unit { font-size: 10px; color: var(--muted); letter-spacing: .1em; }
+
+      /* Modalità di guida */
+      .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+      .mode-btn {
+        min-height: 46px; border-radius: 10px; border: 1px solid #333336;
+        background: linear-gradient(180deg, #1d1d20, #101012); color: var(--muted);
+        font-family: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
+        font-size: 14px; letter-spacing: .05em; white-space: nowrap; touch-action: manipulation;
+        transition: color .15s, border-color .15s, box-shadow .15s, background .15s;
+      }
+      .mode-btn.active {
+        color: #171106; border-color: var(--amber);
+        background: linear-gradient(180deg, #ffcf6b, var(--amber));
+        box-shadow: 0 0 16px rgba(255,181,46,.5);
+      }
+      .mode-btn.active.pursuit {
+        color: #fff3ec; border-color: var(--red);
+        background: linear-gradient(180deg, #ff6a4d, #d81608);
+        box-shadow: 0 0 18px rgba(255,32,21,.65);
+      }
+      .mode-btn:active { transform: scale(.97); }
+
+      /* Display di bordo */
+      .readout {
+        margin-top: 12px; background: #060504; border: 1px solid #2a2113; border-radius: 12px;
+        padding: 12px 14px; min-height: 66px;
+        box-shadow: inset 0 0 24px rgba(255,181,46,.06);
+      }
+      .readout .who {
+        font-size: 9.5px; letter-spacing: .26em; color: #8a6d2f; text-transform: uppercase; margin-bottom: 4px;
+      }
+      .readout .line { font-size: 16.5px; line-height: 1.45; color: #ffe9b8; }
+      .readout .heard { margin-top: 6px; font-size: 13.5px; color: var(--muted); font-style: italic; }
+      .readout .heard:empty { display: none; }
+
+      /* Comandi principali */
+      .actions { display: flex; gap: 10px; margin-top: 12px; }
+      .btn-talk {
+        flex: 1; min-height: 58px; border: 0; border-radius: 14px;
+        background: linear-gradient(180deg, #ff5a3c, #d81608 60%, #9c0d03);
+        color: #fff5f0;
+        font-family: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
+        font-size: 21px; letter-spacing: .18em;
+        box-shadow: 0 6px 20px rgba(255,32,21,.35), inset 0 1px 2px rgba(255,255,255,.45);
+        touch-action: manipulation;
+      }
+      .btn-talk:active { transform: scale(.98); }
+      .btn-mic {
+        width: 74px; min-height: 58px; border-radius: 14px;
+        border: 1px solid #3a3a3e; background: linear-gradient(180deg, #222225, #121214);
+        color: var(--amber-pale); font-size: 24px; line-height: 1;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+        touch-action: manipulation;
+      }
+      .btn-mic small { font-size: 9px; letter-spacing: .22em; color: var(--muted); text-transform: uppercase; }
+      .btn-mic.listening {
+        border-color: var(--red); color: #fff;
+        box-shadow: 0 0 20px rgba(255,32,21,.7);
+        animation: micpulse 1s ease-in-out infinite;
+      }
+      @keyframes micpulse { 50% { box-shadow: 0 0 6px rgba(255,32,21,.35); } }
+      .hint { text-align: center; color: var(--muted); font-size: 12.5px; margin: 10px 4px 0; line-height: 1.45; }
+
+      /* Scrivi una frase */
+      .say-form { display: flex; gap: 8px; margin-top: 14px; }
+      .say-form input {
+        flex: 1; min-width: 0; min-height: 50px; border-radius: 12px;
+        border: 1px solid #333336; background: #0a0a0b; color: var(--text);
+        padding: 0 14px; font-size: 16px; /* 16px: niente zoom automatico su iPhone */
+      }
+      .say-form input::placeholder { color: #6d675f; }
+      .say-form button {
+        min-height: 50px; padding: 0 16px; border: 0; border-radius: 12px;
+        background: linear-gradient(180deg, #ffcf6b, var(--amber)); color: #171106;
+        font-family: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
+        font-size: 15px; letter-spacing: .1em; touch-action: manipulation;
+      }
+      .say-form button:active { transform: scale(.97); }
+
+      .quick-title {
+        font-size: 10px; letter-spacing: .26em; color: var(--muted);
+        text-transform: uppercase; margin: 16px 2px 8px;
+      }
+      .quick { display: flex; flex-wrap: wrap; gap: 8px; }
+      .chip {
+        min-height: 42px; padding: 8px 14px; border-radius: 999px;
+        border: 1px solid #3a2c14; background: #14100a; color: #ffd98f;
+        font-size: 14px; touch-action: manipulation;
+      }
+      .chip:active { background: #241a0c; transform: scale(.97); }
+
+      @media (min-width: 560px) {
+        body { padding-top: 26px; }
+        .console { grid-template-columns: 92px 1fr 92px; gap: 14px; }
+        .oval { font-size: 22px; height: 52px; }
+        .led { width: 30px; height: 10px; }
+        .led-col.center .led { width: 42px; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .scanner::after, .btn-mic.listening { animation: none; }
+        .oval, .mode-btn, .chip, .btn-talk { transition: none; }
+      }
+    </style>
+  </head>
+  <body data-mode="normal">
+    <main class="dash">
+      <div class="scanner" aria-hidden="true"></div>
+
+      <div class="statusbar">
+        <span><span class="dot" aria-hidden="true"></span>Sistemi online</span>
+        <span class="clock" id="clock">--:--</span>
+      </div>
+
+      <section class="console" aria-label="Cruscotto di KITT">
+        <div class="side" aria-label="Pulsanti di sinistra">
+          <button class="oval yellow" type="button" data-side="air" aria-label="AIR, pressione pneumatici">AIR</button>
+          <button class="oval yellow" type="button" data-side="oil" aria-label="OIL, livello olio">OIL</button>
+          <button class="oval red" type="button" data-side="p1" aria-label="Programma P1">P1</button>
+          <button class="oval red" type="button" data-side="p2" aria-label="Programma P2">P2</button>
+        </div>
+
+        <div class="voicebox-wrap">
+          <button class="voicebox idle" id="voicebox" type="button"
+                  aria-label="Voice box di KITT. Tocca per farlo parlare, tocca di nuovo per fermarlo.">
+            <span class="led-col" data-col="left" aria-hidden="true"></span>
+            <span class="led-col center" data-col="center" aria-hidden="true"></span>
+            <span class="led-col" data-col="right" aria-hidden="true"></span>
+          </button>
+          <div class="mode-label" id="modeLabel">NORMAL<br />CRUISE</div>
+        </div>
+
+        <div class="side" aria-label="Pulsanti di destra">
+          <button class="oval yellow" type="button" data-side="s1" aria-label="S1, sensori anteriori">S1</button>
+          <button class="oval yellow" type="button" data-side="s2" aria-label="S2, sensori posteriori">S2</button>
+          <button class="oval red" type="button" data-side="p3" aria-label="Programma P3">P3</button>
+          <button class="oval red" type="button" data-side="p4" aria-label="Programma P4">P4</button>
+        </div>
+      </section>
+
+      <section class="gauges" aria-label="Strumenti">
+        <div class="gauge"><div class="name">Velocità</div><div class="value"><span id="gSpeed">0</span> <span class="unit">km/h</span></div></div>
+        <div class="gauge"><div class="name">Turbina</div><div class="value"><span id="gTurbine">12</span><span class="unit"> %</span></div></div>
+        <div class="gauge"><div class="name">Energia</div><div class="value"><span id="gEnergy">98</span><span class="unit"> %</span></div></div>
+      </section>
+
+      <nav class="modes" aria-label="Modalità di guida">
+        <button class="mode-btn active" type="button" data-mode="normal">NORMAL</button>
+        <button class="mode-btn" type="button" data-mode="auto">AUTO CRUISE</button>
+        <button class="mode-btn pursuit" type="button" data-mode="pursuit">PURSUIT</button>
+      </nav>
+
+      <section class="readout" aria-live="polite">
+        <div class="who">K.I.T.T.</div>
+        <div class="line" id="readoutLine">Tocca il voice box o premi PARLA, Salvatore. Sono pronto.</div>
+        <div class="heard" id="heardLine"></div>
+      </section>
+
+      <div class="actions">
+        <button class="btn-talk" id="btnTalk" type="button">PARLA</button>
+        <button class="btn-mic" id="btnMic" type="button" aria-label="Parla a KITT con la voce">
+          <span aria-hidden="true">🎙</span><small>Voce</small>
+        </button>
+      </div>
+      <p class="hint" id="hint">Tocca le barre rosse per farlo parlare. Con il microfono puoi dirgli: «che ore sono», «stato dei sistemi», «turbo boost», «modalità pursuit».</p>
+
+      <form class="say-form" id="sayForm">
+        <input id="sayInput" type="text" maxlength="240" autocomplete="off"
+               placeholder="Scrivi una frase da fargli dire…" aria-label="Frase da far dire a KITT" />
+        <button type="submit">FAGLI DIRE</button>
+      </form>
+
+      <p class="quick-title">Frasi rapide</p>
+      <div class="quick" id="quick"></div>
+    </main>
+
+    <script>
+      (function () {
+        "use strict";
+
+        /* ---------- LED del voice box ---------- */
+        var COLS = [
+          { el: document.querySelector('[data-col="left"]'),   count: 17 },
+          { el: document.querySelector('[data-col="center"]'), count: 21 },
+          { el: document.querySelector('[data-col="right"]'),  count: 17 }
+        ];
+        COLS.forEach(function (col) {
+          col.leds = [];
+          for (var i = 0; i < col.count; i++) {
+            var d = document.createElement("span");
+            d.className = "led";
+            col.el.appendChild(d);
+            col.leds.push(d);
+          }
+          col.half = (col.count - 1) / 2;
+        });
+
+        var voicebox = document.getElementById("voicebox");
+        var state = "idle";            // idle | speaking | listening
+        var level = 0.12, target = 0.12, nextTargetAt = 0;
+
+        function setState(s) {
+          state = s;
+          voicebox.classList.toggle("idle", s === "idle");
+        }
+
+        function draw(now) {
+          if (state === "speaking") {
+            if (now >= nextTargetAt) {
+              // Andamento irregolare, come una voce vera: picchi e piccole pause.
+              target = Math.random() < 0.16 ? 0.06 + Math.random() * 0.12
+                                            : 0.3 + Math.random() * 0.7;
+              nextTargetAt = now + 70 + Math.random() * 110;
+            }
+            level += (target - level) * 0.45;
+          } else if (state === "listening") {
+            level = 0.34 + Math.sin(now / 160) * 0.16;
+          } else {
+            // Respiro luminoso lento a riposo.
+            level = 0.23 + Math.sin(now / 1100) * 0.08;
+          }
+
+          var gains = [0.78, 1, 0.78];
+          COLS.forEach(function (col, ci) {
+            var reach = level * gains[ci] * (col.half + 1);
+            col.leds.forEach(function (led, i) {
+              var dist = Math.abs(i - col.half);
+              led.classList.toggle("on", dist < reach);
+            });
+          });
+          requestAnimationFrame(draw);
+        }
+        requestAnimationFrame(draw);
+
+        /* ---------- Orologio ---------- */
+        var clockEl = document.getElementById("clock");
+        function tickClock() {
+          var d = new Date();
+          clockEl.textContent =
+            String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+        }
+        tickClock();
+        setInterval(tickClock, 15000);
+
+        /* ---------- Strumenti ---------- */
+        var gSpeed = document.getElementById("gSpeed");
+        var gTurbine = document.getElementById("gTurbine");
+        var speed = 0, speedTarget = 0, turbine = 12, turbineTarget = 12;
+        setInterval(function () {
+          speed += (speedTarget - speed) * 0.08;
+          if (Math.abs(speedTarget - speed) < 0.6) speed = speedTarget;
+          turbine += (turbineTarget - turbine) * 0.08;
+          var jitter = speedTarget > 0 ? Math.round((Math.random() - 0.5) * 3) : 0;
+          gSpeed.textContent = Math.max(0, Math.round(speed) + jitter);
+          gTurbine.textContent = Math.round(turbine + (turbineTarget > 20 ? (Math.random() - 0.5) * 4 : 0));
+        }, 120);
+
+        /* ---------- Voce ---------- */
+        var readout = document.getElementById("readoutLine");
+        var heard = document.getElementById("heardLine");
+        var synth = window.speechSynthesis || null;
+        var italianVoice = null;
+        var safetyTimer = null;
+
+        function pickVoice() {
+          if (!synth) return;
+          var voices = synth.getVoices() || [];
+          var italian = voices.filter(function (v) {
+            return (v.lang || "").toLowerCase().replace("_", "-").indexOf("it") === 0;
+          });
+          if (!italian.length) { italianVoice = null; return; }
+          // Preferisce una voce maschile italiana (su iPhone: Luca).
+          var male = ["luca", "diego", "giorgio", "marco", "paolo", "andrea", "matteo", "male", "uomo"];
+          italianVoice = italian.filter(function (v) {
+            var n = (v.name || "").toLowerCase();
+            return male.some(function (m) { return n.indexOf(m) !== -1; });
+          })[0] || italian[0];
+        }
+        if (synth) {
+          pickVoice();
+          if (typeof synth.addEventListener === "function") synth.addEventListener("voiceschanged", pickVoice);
+          else synth.onvoiceschanged = pickVoice;
+        }
+
+        function speak(text) {
+          readout.textContent = text;
+          if (!synth) {
+            // Niente sintesi vocale: anima comunque le barre per la durata stimata.
+            setState("speaking");
+            clearTimeout(safetyTimer);
+            safetyTimer = setTimeout(function () { setState("idle"); }, 900 + text.length * 55);
+            return;
+          }
+          synth.cancel();
+          var u = new SpeechSynthesisUtterance(text);
+          u.lang = "it-IT";
+          if (italianVoice) u.voice = italianVoice;
+          u.pitch = 0.82;   // tono calmo, leggermente robotico
+          u.rate = 0.97;
+          u.volume = 1;
+          u.onstart = function () { setState("speaking"); };
+          u.onboundary = function () { target = 0.55 + Math.random() * 0.45; nextTargetAt = performance.now() + 90; };
+          var done = function () { clearTimeout(safetyTimer); setState("idle"); };
+          u.onend = done;
+          u.onerror = done;
+          setState("speaking");
+          clearTimeout(safetyTimer);
+          // Rete di sicurezza: alcuni browser non emettono onend.
+          safetyTimer = setTimeout(done, 2500 + text.length * 130);
+          synth.speak(u);
+        }
+
+        function stopSpeaking() {
+          if (synth) synth.cancel();
+          clearTimeout(safetyTimer);
+          setState("idle");
+        }
+
+        /* ---------- Frasi ---------- */
+        function greeting() {
+          var h = new Date().getHours();
+          if (h < 6) return "Buonanotte";
+          if (h < 13) return "Buongiorno";
+          if (h < 19) return "Buon pomeriggio";
+          return "Buonasera";
+        }
+        function phrases() {
+          return [
+            greeting() + ", Salvatore. Tutti i sistemi sono operativi.",
+            "Sono KITT, Knight Industries Two Thousand. A tua disposizione, Salvatore.",
+            "Ho eseguito una scansione completa dell'area. Nessuna minaccia rilevata.",
+            "La mia carrozzeria molecolare è intatta. Possiamo partire quando vuoi.",
+            "Salvatore, ti ricordo che la prudenza non è mai troppa. Ma se insisti, guido io.",
+            "Sensori attivi, turbina pronta. Dimmi pure la destinazione.",
+            "Sei sicuro di quello che stai facendo, Salvatore? Io, nel dubbio, ho già calcolato tre vie di fuga.",
+            "Sistemi di comunicazione aperti. Devon sarebbe fiero di noi."
+          ];
+        }
+        var phraseIndex = 0;
+        function talk() {
+          var list = phrases();
+          speak(list[phraseIndex % list.length]);
+          phraseIndex++;
+        }
+
+        voicebox.addEventListener("click", function () {
+          if (state === "speaking") {
+            stopSpeaking();
+            readout.textContent = "Come desideri, Salvatore. Resto in ascolto.";
+          } else {
+            talk();
+          }
+        });
+        document.getElementById("btnTalk").addEventListener("click", talk);
+
+        /* ---------- Modalità di guida ---------- */
+        var modeLabel = document.getElementById("modeLabel");
+        var modeBtns = Array.prototype.slice.call(document.querySelectorAll(".mode-btn"));
+        var MODES = {
+          normal:  { label: "NORMAL<br>CRUISE", speed: 0,   turbine: 12,
+                     say: "Modalità normale inserita, Salvatore. Guida tu, io sorveglio." },
+          auto:    { label: "AUTO<br>CRUISE",   speed: 90,  turbine: 38,
+                     say: "Auto Cruise attivato. Rilassati, Salvatore: guido io." },
+          pursuit: { label: "PURSUIT",          speed: 187, turbine: 82,
+                     say: "Modalità Pursuit! Tutti i sistemi al massimo, Salvatore. Andiamo a prenderli." },
+          turbo:   { label: "TURBO<br>BOOST",   speed: 262, turbine: 100,
+                     say: "Turbo Boost attivato! Tieniti forte, Salvatore!" }
+        };
+        var currentMode = "normal";
+        var turboTimer = null;
+
+        function setMode(mode, announce) {
+          var m = MODES[mode];
+          if (!m) return;
+          currentMode = mode;
+          document.body.setAttribute("data-mode", mode);
+          modeLabel.innerHTML = m.label;
+          speedTarget = m.speed;
+          turbineTarget = m.turbine;
+          modeBtns.forEach(function (b) {
+            b.classList.toggle("active", b.getAttribute("data-mode") === mode ||
+              (mode === "turbo" && b.getAttribute("data-mode") === "pursuit"));
+          });
+          if (announce !== false) speak(m.say);
+          if (mode === "turbo") {
+            if (navigator.vibrate) navigator.vibrate([60, 40, 120]);
+            clearTimeout(turboTimer);
+            turboTimer = setTimeout(function () {
+              if (currentMode === "turbo") {
+                setMode("pursuit", false);
+                readout.textContent = "Turbo Boost completato. Resto in modalità Pursuit, Salvatore.";
+              }
+            }, 6000);
+          }
+        }
+        modeBtns.forEach(function (b) {
+          b.addEventListener("click", function () { setMode(b.getAttribute("data-mode")); });
+        });
+
+        /* ---------- Pulsanti laterali ---------- */
+        var SIDE = {
+          air: "Pressione dei pneumatici regolare su tutte e quattro le ruote, Salvatore.",
+          oil: "Livello dell'olio ottimale e temperatura del motore nella norma.",
+          s1:  "Sensori anteriori attivi. Scansione in corso: via libera davanti a noi.",
+          s2:  "Sensori posteriori attivi. Nessun veicolo ci sta seguendo, Salvatore.",
+          p1:  "Programma uno: navigazione e calcolo del percorso più rapido.",
+          p2:  "Programma due: comunicazioni sicure con la Fondazione attive.",
+          p3:  "Programma tre: modalità Pursuit pronta all'uso.",
+          p4:  "Programma quattro: Turbo Boost carico e pronto, Salvatore."
+        };
+        document.querySelectorAll("[data-side]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            document.querySelectorAll(".oval.lit").forEach(function (b) { b.classList.remove("lit"); });
+            btn.classList.add("lit");
+            setTimeout(function () { btn.classList.remove("lit"); }, 2600);
+            var key = btn.getAttribute("data-side");
+            if (key === "p3") { setMode("pursuit"); return; }
+            if (key === "p4") { setMode("turbo"); return; }
+            speak(SIDE[key]);
+          });
+        });
+
+        /* ---------- Frase scritta a mano ---------- */
+        var sayForm = document.getElementById("sayForm");
+        var sayInput = document.getElementById("sayInput");
+        sayForm.addEventListener("submit", function (e) {
+          e.preventDefault();
+          var text = sayInput.value.trim();
+          if (!text) {
+            speak("Non hai scritto nulla, Salvatore. Digita una frase e la pronuncerò.");
+            return;
+          }
+          speak(text);
+        });
+
+        /* ---------- Frasi rapide ---------- */
+        var QUICK = [
+          "Tutti i sistemi sono operativi, Salvatore.",
+          "Turbo Boost!",
+          "Scansione dell'area completata: tutto tranquillo.",
+          "Andiamo, Salvatore. La strada ci aspetta.",
+          "Non temere: la mia carrozzeria è indistruttibile.",
+          "Come desideri, Salvatore."
+        ];
+        var quickEl = document.getElementById("quick");
+        QUICK.forEach(function (q) {
+          var chip = document.createElement("button");
+          chip.type = "button";
+          chip.className = "chip";
+          chip.textContent = q;
+          chip.addEventListener("click", function () {
+            if (/turbo boost/i.test(q)) setMode("turbo");
+            else speak(q);
+          });
+          quickEl.appendChild(chip);
+        });
+
+        /* ---------- Riconoscimento vocale ---------- */
+        var btnMic = document.getElementById("btnMic");
+        var hint = document.getElementById("hint");
+        var Recognition = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+
+        function timePhrase() {
+          var d = new Date();
+          var h = d.getHours(), m = d.getMinutes();
+          var hh = h === 1 ? "È l'una" : "Sono le " + h;
+          return hh + (m === 0 ? " in punto" : " e " + m) + ", Salvatore.";
+        }
+        function datePhrase() {
+          var s = new Date().toLocaleDateString("it-IT",
+            { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+          return "Oggi è " + s + ", Salvatore.";
+        }
+
+        function answer(raw) {
+          var t = " " + raw.toLowerCase() + " ";
+          heard.textContent = "Tu: «" + raw + "»";
+          if (/\b(fermati|stop|silenzio|basta|taci)\b/.test(t)) {
+            stopSpeaking();
+            readout.textContent = "Va bene, Salvatore. Silenzio radio.";
+            return;
+          }
+          if (/turbo/.test(t)) { setMode("turbo"); return; }
+          if (/pursuit|inseguimento|insegui/.test(t)) { setMode("pursuit"); return; }
+          if (/auto cruise|pilota automatico|guida tu|guida automatica/.test(t)) { setMode("auto"); return; }
+          if (/normal|normale|crociera/.test(t)) { setMode("normal"); return; }
+          if (/che ore|ora esatta|l'ora|orario/.test(t)) { speak(timePhrase()); return; }
+          if (/che giorno|data|oggi|giorno è/.test(t)) { speak(datePhrase()); return; }
+          if (/stato|sistemi|come stai|tutto bene|diagnostica/.test(t)) {
+            speak("Tutti i sistemi sono operativi, Salvatore. Energia al novantotto per cento, sensori attivi, turbina pronta.");
+            return;
+          }
+          if (/chi sei|come ti chiami|tuo nome/.test(t)) {
+            speak("Sono KITT, Knight Industries Two Thousand. La tua auto, Salvatore, e anche il tuo copilota.");
+            return;
+          }
+          if (/grazie/.test(t)) { speak("Prego, Salvatore. È un piacere esserti utile."); return; }
+          if (/ciao|buongiorno|buonasera|salve|ehi|kitt/.test(t)) {
+            speak(greeting() + ", Salvatore. Dimmi pure: sono in ascolto.");
+            return;
+          }
+          speak("Ho ricevuto, Salvatore: «" + raw + "». Lo elaboro subito.");
+        }
+
+        if (!Recognition) {
+          btnMic.style.display = "none";
+          hint.textContent = "Tocca le barre rosse per farlo parlare. Su questo browser il microfono non è disponibile: puoi scrivergli una frase qui sotto.";
+        } else {
+          var rec = new Recognition();
+          rec.lang = "it-IT";
+          rec.interimResults = false;
+          rec.maxAlternatives = 1;
+          var listening = false;
+
+          rec.onresult = function (e) {
+            var transcript = e.results[0][0].transcript.trim();
+            if (transcript) answer(transcript);
+          };
+          rec.onerror = function (e) {
+            if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+              readout.textContent = "Non ho il permesso di usare il microfono, Salvatore. Puoi scrivermi una frase qui sotto.";
+            } else if (e.error !== "aborted" && e.error !== "no-speech") {
+              readout.textContent = "Non sono riuscito a sentirti, Salvatore. Riprova, oppure scrivimi una frase.";
+            }
+          };
+          rec.onend = function () {
+            listening = false;
+            btnMic.classList.remove("listening");
+            if (state === "listening") setState("idle");
+          };
+
+          btnMic.addEventListener("click", function () {
+            if (listening) { rec.stop(); return; }
+            stopSpeaking();
+            try {
+              rec.start();
+              listening = true;
+              btnMic.classList.add("listening");
+              setState("listening");
+              heard.textContent = "";
+              readout.textContent = "Ti ascolto, Salvatore…";
+            } catch (err) {
+              readout.textContent = "Microfono non disponibile in questo momento, Salvatore.";
+            }
+          });
+        }
+
+        if (!synth) {
+          hint.textContent = "Questo browser non supporta la sintesi vocale: KITT ti risponderà sul display di bordo.";
+        }
+      })();
+    </script>
+  </body>
+</html>
